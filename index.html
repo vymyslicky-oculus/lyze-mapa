@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dětské lyže Fischer 110 cm – trasa Tarvisio – Ločenice</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#1c2733}
+  #app{display:flex;height:100%}
+  #side{width:380px;max-width:45%;overflow-y:auto;border-right:1px solid #d5dce4;background:#f6f8fa}
+  #map{flex:1}
+  header{padding:14px 16px;background:#1f3a5f;color:#fff;position:sticky;top:0;z-index:2}
+  header h1{font-size:16px;margin:0 0 4px}
+  header p{font-size:12px;margin:0;opacity:.85;line-height:1.4}
+  .ctl{padding:8px 16px;font-size:13px;background:#e9eef4;border-bottom:1px solid #d5dce4;display:flex;gap:8px;align-items:center;position:sticky;top:76px;z-index:2}
+  .ctl input{width:60px}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#5b6b7c;margin:14px 16px 6px}
+  .ad{display:flex;gap:10px;padding:8px 16px;cursor:pointer;border-bottom:1px solid #e3e8ee;background:#fff}
+  .ad:hover,.ad.on{background:#eaf2fb}
+  .ad img{width:84px;height:84px;object-fit:cover;border-radius:6px;background:#dde3ea;flex:none}
+  .ad .t{font-size:13px;font-weight:600;line-height:1.25}
+  .ad .m{font-size:12px;color:#5b6b7c;margin-top:3px}
+  .ad .p{font-size:14px;font-weight:700;color:#1f3a5f;margin-top:3px}
+  .ad a{font-size:12px}
+  .pin{background:#1f3a5f;color:#fff;font-weight:700;font-size:12px;border-radius:12px;padding:2px 7px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);white-space:nowrap;display:inline-block;transform:translate(-50%,-50%)}
+  .pin.near{background:#c2410c}
+  .pop{max-height:330px;overflow-y:auto;min-width:220px}
+  .pop .i{margin-bottom:10px}
+  .pop img{width:220px;max-height:220px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
+  .pop b{font-size:13px}
+  .legend{background:#fff;padding:6px 10px;border-radius:6px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.3);line-height:1.6}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:6px;margin-right:5px;vertical-align:-1px}
+  @media(max-width:760px){#app{flex-direction:column-reverse}#side{width:auto;max-width:none;height:45%;border-right:0;border-top:1px solid #d5dce4}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="side">
+    <header>
+      <h1>Dětské lyže Fischer 110 cm</h1>
+      <p>willhaben.at · do 40 km od trasy Tarvisio – Salzburg – Linz – Ločenice · stav 11. 12. 2026</p>
+    </header>
+    <div class="ctl">Max. od trasy <input id="km" type="number" value="40" min="0" max="40" step="5"> km · do <input id="eur" type="number" value="150" min="0" step="10"> €</div>
+    <div id="list"></div>
+  </div>
+  <div id="map"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// [id, lat, lon, cena, místo, titulek, hash obrázku, slug, km od trasy, úsek]
+const ADS=[
+[1283512462,46.61289,13.89369,50,"9524 St. Ulrich","Fischer Superior RC4 junior","-1552205006","fischer-superior-rc4-junior",3,0],
+[2070445266,46.80395,13.44927,120,"9805 Baldramsdorf","Kinderski 110","1925165882","kinderski-110",4,0],
+[1888237682,46.56450,13.96775,30,"9581 Ledenitzen","Fischer Race Ski 110cm","-1444979185","fischer-race-ski-110cm",10,0],
+[903300869,46.56069,14.03871,40,"9184 St. Jakob im Rosental","Fischer Ski","296330959","fischer-ski",15,0],
+[1257561324,46.55272,14.06163,25,"9184 Dreilach","Fischer Kinderski","-746415000","fischer-kinderski",17,0],
+[1957711591,46.55272,14.06163,25,"9184 Dreilach","Kinder Ski","1287769653","kinder-ski",17,0],
+[1893198304,46.7527,13.08373,60,"9772 Dellach","Schi 110cm","1564337281","schi-110cm",32,0],
+[1856305368,46.62396,14.27954,30,"9020 Klagenfurt","Fischer ski 110cm","1057096929","fischer-ski-110cm",33,0],
+[2105464907,46.62196,14.30252,85,"9020 Klagenfurt","Kinder Ski Fischer RC4, 110 cm","-1089400063","kinder-ski-fischer-rc4-110-cm",35,0],
+[845981014,47.78767,13.04921,50,"5020 Salzburg","Fischer Kinderschi Curv RC4 110","-1513297107","fischer-kinderschi-curv-rc4-110",0,1],
+[2016753657,47.79991,13.00522,95,"5020 Salzburg","Fischer RC4 Race Junior kinder ski 110","-1729001404","fischer-rc4-race-junior-kinder-ski-110",3,1],
+[1751232257,47.79991,13.00522,139,"5020 Salzburg","Kinder Skiausrüstung - All in one - Fischer RC4 Race 110","1926977101","kinder-skiausruestung-all-in-one-fischer-rc4-race-110",3,1],
+[1842792202,47.63023,13.16752,60,"5431 Kuchl","Fischer Ski Kinder 110 cm","646646458","fischer-ski-kinder-110-cm",2,1],
+[1537882355,47.83603,13.39438,10,"5311 Innerschwand","Kinderschi","-23471406","kinderschi",4,1],
+[1893934445,47.83603,13.39438,10,"5311 Innerschwand","KINDERSCHI 110 CM","-46889973","kinderschi-110-cm",4,1],
+[1530075469,48.00271,12.97002,25,"5112 Weidental","Fischer Ski 110","1292148023","fischer-ski-110",23,1],
+[912553740,48.06415,13.10919,40,"5224 Auerbach","Ski Fischer","-551458652","ski-fischer",27,1],
+[1223489811,47.38913,12.80408,70,"5760 Saalfelden","Kinderski Fischer koa 110","1371470522","kinderski-fischer-koa-110",31,1],
+[2011493962,47.9633,13.5874,79,"4863 Seewalchen am Attersee","Kinderschi - FISCHER RCX - 110 cm","-1060657007","kinderschi-fischer-rcx-110-cm-laenge-gebraucht-gelb-schwarz-weiss",0,2],
+[1933378402,47.94801,13.57673,100,"4863 Seewalchen am Attersee","Kinderski Fischer","-1741087857","kinderski-fischer",1,2],
+[847368611,47.83818,13.55154,35,"4853 Steinbach am Attersee","Ski 120 und 110 cm","-1378676171","ski-120-und-110-cm",11,2],
+[1215645721,47.96119,14.02637,90,"4643 Pettenbach","Ski 110","-169258897","ski-110",11,2],
+[1384866203,47.89198,13.75777,40,"4813 Altmünster","Ski Fischer 110cm","-1362507797","ski-fischer-110cm",12,2],
+[1899876006,48.06788,13.49166,45,"4873 Frankenburg am Hausruck","Schi Kinder 110 cm","1922719043","schi-kinder-110-cm",14,2],
+[1338062842,48.1356,13.4268,120,"4924 Bach","Schi Fischer (RC4 Race 110 cm)","-1560413580","schi-fischer",23,2],
+[1323994606,47.63846,13.62527,150,"4822 Bad Goisern","Kinder tourenski (110 cm, Dynafit)","-1177645037","kinder-tourenski",31,2],
+[1935537576,48.31702,13.62090,40,"4755 Zell an der Pram","Fischer Race Ski 110","2077648704","fischer-race-ski-110",36,2],
+[1420319737,48.28815,14.29235,90,"4020 Linz","Kinder Ski Fischer Ranger 110cm","1205703194","kinder-ski-fischer-ranger-110cm",0,3],
+[1009428549,48.33432,14.2931,25,"4040 Linz","Fischer RC4 Race Kinderski (110 cm) inkl. Bindung","1384354811","fischer-rc4-race-kinderski-110-cm-inkl-bindung",3,3],
+[1315158393,48.32677,14.29102,27.99,"4040 Linz","Fischer Ski 110 cm Allround Carver","-21069542","fischer-ski-110-cm-allround-carver-leicht-zum-fahren-belag-1-a",3,3],
+[2069328649,48.32677,14.29102,50,"4040 Linz","Kinder Ski Fischer RC 110cm","660888027","kinder-ski-fischer-rc-110cm",3,3],
+[1660290854,48.32677,14.29102,80,"4040 Linz","Fischer RC4 Kinderschi 110","449605723","fischer-rc4-kinderschi-110",3,3],
+[1712412762,48.27030,14.25177,85,"4060 Haag (Leonding)","Schi 110 Marke Fischer","-1119470832","schi-110-marke-fischer",3,3],
+[1804372971,48.36576,14.34188,45,"4203 Altenberg bei Linz","Kinder ski (Fischer Race junior 110)","249284734","kinder-ski",4,3],
+[1139581176,48.36576,14.34188,110,"4203 Altenberg bei Linz","Fischer The Curv Pro | 110 cm","819426684","fischer-the-curv-pro-110-cm-top-kinderschi",4,3],
+[1905874955,48.27330,14.41234,45,"4225 Abwinden","Fischer Ski 110 cm","-374629932","fischer-ski-110-cm",7,3],
+[1806164840,48.04741,14.42213,70,"4400 Steyr","Fischer Ski RC4 110cm","-122739332","fischer-ski-rc4-110cm",20,3],
+[1901759790,48.55841,14.47845,40,"4261 Rainbach im Mühlkreis","Kinder Ski Fischer Race 110/ R8","903906421","kinder-ski-fischer-race-110-r8",0,4],
+[1555638142,48.51088,14.29834,100,"4190 Bad Leonfelden","Kinder Ski Fischer Curve Junior 110","1812026119","kinder-ski-fischer-curve-junior-110",14,4],
+[1408134839,48.41120,14.03999,70,"4113 Adsdorf","Fischer Kinderski","-997509092","fischer-kinderski",22,4],
+[801972280,48.45539,14.08707,30,"4174 Niederwaldkirchen","Fischer Race 110 (ověřit, že jde o lyže)","162745387","fischer-race-110",23,4],
+[2031817555,48.80006,15.06484,45,"3943 Schrems","Kinderschi Länge 110cm","1455870451","kinderschi-laenge-110cm",39,4]
+];
+const SEK=["Korutany (Tarvisio – Villach – Spittal)","Salzbursko (Tauern – Salzburg – Mondsee)","Attersee – Vöcklabruck – Wels","Linz a okolí","Mühlviertel (Linz – Freistadt – hranice)"];
+const FALLBACK=[[46.505,13.578],[46.548,13.706],[46.61,13.85],[46.70,13.67],[46.80,13.50],[46.907,13.535],[47.02,13.61],[47.097,13.637],[47.156,13.506],[47.345,13.392],[47.40,13.40],[47.45,13.21],[47.477,13.19],[47.60,13.17],[47.683,13.097],[47.80,13.045],[47.84,13.25],[47.856,13.35],[47.93,13.49],[47.99,13.68],[48.07,14.05],[48.21,14.29],[48.30,14.29],[48.37,14.47],[48.51,14.50],[48.62,14.44],[48.74,14.49],[48.82,14.53]];
+
+const img=a=>{const s=String(a[0]);return `https://cache.willhaben.at/mmo/${s.slice(-1)}/${s.slice(0,3)}/${s.slice(3,6)}/${s.slice(6)}_${a[6]}_hoved.jpg`};
+const url=a=>`https://www.willhaben.at/iad/kaufen-und-verkaufen/d/${a[7]}-${a[0]}/`;
+const eur=p=>String(p).replace('.',',')+' €';
+
+const map=L.map('map').setView([47.7,13.9],8);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap'}).addTo(map);
+let routeLine=L.polyline(FALLBACK,{color:'#c2410c',weight:4,opacity:.8,dashArray:'8 6'}).addTo(map);
+fetch('https://router.project-osrm.org/route/v1/driving/13.578,46.505;13.40,47.38;12.99,47.775;14.05,48.07;14.30,48.27;14.50,48.51;14.53,48.82?overview=full&geometries=geojson')
+ .then(r=>r.json()).then(j=>{const c=j.routes[0].geometry.coordinates.map(p=>[p[1],p[0]]);map.removeLayer(routeLine);routeLine=L.polyline(c,{color:'#c2410c',weight:5,opacity:.85}).addTo(map).bringToBack();
+   const km=Math.round(j.routes[0].distance/1000),h=j.routes[0].duration/3600;document.getElementById('rinfo').textContent=`Trasa ${km} km, cca ${Math.floor(h)} h ${Math.round((h%1)*60)} min`;}).catch(()=>{});
+[['Tarvisio',46.505,13.578],['Salzburg',47.80,13.045],['Linz',48.30,14.29],['Ločenice',48.82,14.53]].forEach(p=>L.circleMarker([p[1],p[2]],{radius:7,color:'#fff',weight:2,fillColor:'#c2410c',fillOpacity:1}).addTo(map).bindTooltip(p[0],{permanent:true,direction:'right',offset:[8,0]}));
+const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<i style="background:#c2410c"></i>do 5 km od trasy<br><i style="background:#1f3a5f"></i>5–40 km od trasy<br><span id="rinfo"></span>';return d};lg.addTo(map);
+
+const layer=L.layerGroup().addTo(map);const markers={};
+function draw(){
+  const maxKm=+document.getElementById('km').value||0,maxEur=+document.getElementById('eur').value||0;
+  const ads=ADS.filter(a=>a[8]<=maxKm&&a[3]<=maxEur);
+  layer.clearLayers();
+  const groups={};ads.forEach(a=>{const k=a[1].toFixed(3)+','+a[2].toFixed(3);(groups[k]=groups[k]||[]).push(a)});
+  Object.values(groups).forEach(g=>{
+    const min=Math.min(...g.map(a=>a[3]));const near=g[0][8]<=5;
+    const label=(g.length>1?g.length+'× od ':'')+eur(min);
+    const m=L.marker([g[0][1],g[0][2]],{icon:L.divIcon({className:'',html:`<span class="pin${near?' near':''}">${label}</span>`,iconSize:[0,0]})}).addTo(layer);
+    m.bindPopup('<div class="pop">'+g.map(a=>`<div class="i"><a href="${url(a)}" target="_blank" rel="noopener"><img src="${img(a)}" alt="" referrerpolicy="no-referrer"></a><b>${a[5]}</b><br>${eur(a[3])} · ${a[4]} · ${a[8]} km od trasy<br><a href="${url(a)}" target="_blank" rel="noopener">Otevřít inzerát</a></div>`).join('')+'</div>',{maxWidth:260});
+    g.forEach(a=>markers[a[0]]=m);
+  });
+  const list=document.getElementById('list');list.innerHTML='';
+  SEK.forEach((s,i)=>{const sub=ads.filter(a=>a[9]===i).sort((x,y)=>x[8]-y[8]||x[3]-y[3]);if(!sub.length)return;
+    const h=document.createElement('h2');h.textContent=s+' · '+sub.length;list.appendChild(h);
+    sub.forEach(a=>{const d=document.createElement('div');d.className='ad';
+      d.innerHTML=`<img src="${img(a)}" alt="" loading="lazy" referrerpolicy="no-referrer"><div><div class="t">${a[5]}</div><div class="m">${a[4]} · ${a[8]} km od trasy</div><div class="p">${eur(a[3])}</div><a href="${url(a)}" target="_blank" rel="noopener">inzerát</a></div>`;
+      d.onclick=e=>{if(e.target.tagName==='A')return;map.setView([a[1],a[2]],12);markers[a[0]].openPopup();document.querySelectorAll('.ad.on').forEach(x=>x.classList.remove('on'));d.classList.add('on')};
+      list.appendChild(d)});
+  });
+}
+document.getElementById('km').oninput=draw;document.getElementById('eur').oninput=draw;draw();
+</script>
+</body>
+</html>
